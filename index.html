@@ -1,0 +1,954 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#1B2340">
+<title>생일과 관리</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;700;900&display=swap" rel="stylesheet">
+<!-- 음력-양력 변환 라이브러리 -->
+<script src="https://cdn.jsdelivr.net/npm/korean-lunar-calendar@0.3.6/dist/korean-lunar-calendar.min.js"></script>
+
+<style>
+:root {
+    --paper: #FFFFFF;
+    --ink: #1B2340;      /* 짙은 남색 잉크: 본문·제목·선택된 탭 */
+    --muted: #586074;    /* 보조 글씨 (흰 바탕 대비 6:1 이상) */
+    --rule: #D8DCE4;     /* 가는 구분선 */
+    --wash: #F2F4F8;     /* 입력칸·강조 배경 */
+    --accent: #B0164E;   /* 로즈: D-day, 오늘, 달성 */
+    --lunar: #7A4E00;    /* 음력 표시 */
+    --serif: 'Noto Serif KR', 'Nanum Myeongjo', serif;
+    --sans: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', sans-serif;
+    --tabbar-h: 58px;
+    --safe-b: env(safe-area-inset-bottom, 0px);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { font-size: 16px; -webkit-text-size-adjust: 100%; }
+body {
+    font-family: var(--sans);
+    font-size: 0.9375rem;         /* 15px 본문 */
+    line-height: 1.6;
+    color: var(--ink);
+    background: #E9ECF1;
+    -webkit-tap-highlight-color: transparent;
+    word-break: keep-all;
+}
+button, input, select, textarea { font: inherit; color: inherit; }
+button { background: none; border: 0; cursor: pointer; }
+.hidden { display: none !important; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+.app {
+    max-width: 480px; min-height: 100vh; margin: 0 auto;
+    background: var(--paper);
+    padding-bottom: calc(var(--tabbar-h) + var(--safe-b) + 32px);
+    position: relative;
+}
+.screen { padding: 22px 20px 0; }
+
+/* ---------- 마스트헤드 ---------- */
+.mast { padding-bottom: 14px; border-bottom: 2.5px solid var(--ink); margin-bottom: 4px; }
+.mast-date { font-size: 0.8125rem; color: var(--muted); font-weight: 600; }
+.mast-title {
+    font-family: var(--serif); font-weight: 900;
+    font-size: 2rem; line-height: 1.15; letter-spacing: -0.02em; margin-top: 4px;
+}
+.mast-sub { font-size: 0.875rem; color: var(--muted); margin-top: 6px; }
+.mast-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+
+.back {
+    display: inline-flex; align-items: center; gap: 8px;
+    min-height: 40px; font-size: 0.875rem; font-weight: 700; color: var(--muted);
+}
+
+.section-title {
+    font-family: var(--serif); font-weight: 700; font-size: 1.125rem;
+    padding: 24px 0 8px; border-bottom: 1px solid var(--ink);
+    display: flex; justify-content: space-between; align-items: baseline;
+}
+.section-title small { font-family: var(--sans); font-size: 0.8125rem; color: var(--muted); font-weight: 600; }
+
+/* ---------- 커버 스토리 (가장 가까운 생일) ---------- */
+.cover { padding: 20px 0 18px; border-bottom: 1px solid var(--rule); cursor: pointer; }
+.cover-kicker { font-size: 0.8125rem; font-weight: 700; color: var(--accent); }
+.cover-dday {
+    font-family: var(--serif); font-weight: 900;
+    font-size: 3.5rem; line-height: 1; letter-spacing: -0.03em;
+    color: var(--ink); margin: 8px 0 6px;
+    font-variant-numeric: tabular-nums;
+}
+.cover-dday.is-today { color: var(--accent); }
+.cover-name { font-family: var(--serif); font-weight: 700; font-size: 1.375rem; line-height: 1.3; }
+.cover-meta { font-size: 0.875rem; color: var(--muted); margin-top: 6px; }
+.cover-note {
+    font-family: var(--serif); font-size: 0.9375rem; line-height: 1.7;
+    margin-top: 12px; padding-left: 14px; border-left: 3px solid var(--accent); color: var(--ink);
+}
+
+/* ---------- 목록 행 ---------- */
+.row {
+    display: flex; align-items: center; gap: 14px;
+    padding: 12px 0; border-bottom: 1px solid var(--rule);
+    min-height: 54px; width: 100%; text-align: left;
+}
+.row-main { flex: 1; min-width: 0; }
+.row-name { font-family: var(--serif); font-weight: 700; font-size: 1rem; line-height: 1.35; }
+.row-meta { font-size: 0.8125rem; color: var(--muted); margin-top: 2px; }
+.row-dday { font-family: var(--serif); font-weight: 900; font-size: 1.0625rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.row-dday.is-today { color: var(--accent); }
+.row-count { font-size: 0.8125rem; color: var(--muted); font-weight: 600; white-space: nowrap; }
+.row-chev { color: var(--muted); display: flex; }
+.dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+
+.tag {
+    display: inline-block; font-size: 0.6875rem; font-weight: 700;
+    padding: 0 6px; border: 1px solid currentColor; border-radius: 3px;
+    margin-left: 6px; vertical-align: 2px; font-family: var(--sans);
+}
+.tag-lunar { color: var(--lunar); }
+
+/* ---------- 상세 항목 ---------- */
+.entry { padding: 16px 0; border-bottom: 1px solid var(--rule); }
+.entry-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.entry-name { font-family: var(--serif); font-weight: 700; font-size: 1.0625rem; line-height: 1.35; }
+.entry-meta { font-size: 0.8125rem; color: var(--muted); margin-top: 4px; }
+.entry-solar { font-size: 0.8125rem; color: var(--lunar); font-weight: 600; }
+.entry-note { font-size: 0.875rem; margin-top: 8px; padding: 10px 12px; background: var(--wash); border-radius: 4px; line-height: 1.6; word-break: break-all; }
+.entry-actions { display: flex; gap: 6px; margin-top: 10px; }
+.btn-text {
+    min-height: 34px; padding: 0 12px; font-size: 0.8125rem; font-weight: 700;
+    border: 1px solid var(--rule); border-radius: 4px; color: var(--ink);
+}
+.btn-text.danger { color: var(--accent); }
+
+.empty { padding: 36px 0; text-align: center; color: var(--muted); font-size: 0.875rem; }
+.empty .btn { margin-top: 18px; }
+
+/* ---------- 폼 ---------- */
+.field { margin-top: 16px; }
+.field-label { display: block; font-size: 0.8125rem; font-weight: 700; margin-bottom: 6px; }
+.field-label .opt { color: var(--muted); font-weight: 500; }
+.input {
+    width: 100%; min-height: 46px; padding: 10px 12px;
+    font-size: 1rem; /* 16px: iOS 자동 확대 방지 */
+    background: var(--wash); border: 1.5px solid transparent; border-radius: 4px;
+    font-weight: 500; -webkit-appearance: none; appearance: none;
+}
+.input:focus { outline: none; border-color: var(--ink); background: #fff; }
+textarea.input { resize: none; line-height: 1.6; }
+.select-wrap { position: relative; }
+.select-wrap::after {
+    content: ""; position: absolute; right: 18px; top: 50%;
+    width: 9px; height: 9px; margin-top: -7px;
+    border-right: 2.5px solid var(--ink); border-bottom: 2.5px solid var(--ink);
+    transform: rotate(45deg); pointer-events: none;
+}
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.grid-2 .field { margin-top: 0; min-width: 0; }
+input[type="date"].input { min-width: 0; display: block; padding-right: 10px; }
+input[type="date"]::-webkit-date-and-time-value { text-align: left; }
+
+.segment { display: flex; border: 1.5px solid var(--ink); border-radius: 4px; overflow: hidden; min-height: 46px; }
+.segment button { flex: 1; font-size: 0.9375rem; font-weight: 700; color: var(--ink); }
+.segment button.is-on { background: var(--ink); color: #fff; }
+
+.btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    min-height: 48px; padding: 0 18px; border-radius: 4px;
+    font-size: 0.9375rem; font-weight: 700;
+}
+.btn-primary { background: var(--ink); color: #fff; }
+.btn-ghost { background: var(--wash); color: var(--ink); }
+.btn-danger { background: #fff; color: var(--accent); border: 1.5px solid var(--accent); }
+.btn-row { display: flex; gap: 8px; margin-top: 22px; }
+.btn-row .btn { flex: 1; }
+
+/* ---------- 관리 ---------- */
+.picker { margin-top: 18px; }
+.picker .input {
+    font-family: var(--serif); font-weight: 700; font-size: 1.0625rem;
+    min-height: 50px; background: #fff; border: 1.5px solid var(--ink); padding-right: 44px;
+}
+.stat { padding: 18px 0 14px; border-bottom: 1px solid var(--rule); }
+.stat-big { font-family: var(--serif); font-weight: 900; font-size: 1.875rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.stat-big span { font-size: 0.9375rem; font-weight: 700; color: var(--muted); margin-left: 4px; }
+.stat-sub { font-size: 0.8125rem; color: var(--muted); margin-top: 6px; }
+.bar { height: 4px; background: var(--wash); margin-top: 12px; }
+.bar > i { display: block; height: 100%; background: var(--accent); }
+
+.composer { margin-top: 18px; padding: 2px 16px 16px; border: 1.5px solid var(--ink); border-radius: 4px; }
+.composer-head { font-family: var(--serif); font-weight: 700; font-size: 1rem; padding-top: 14px; }
+
+.check {
+    width: 26px; height: 26px; flex-shrink: 0; border: 2px solid var(--ink); border-radius: 4px;
+    display: flex; align-items: center; justify-content: center; color: transparent; margin-top: 2px;
+}
+.check.is-on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.item { display: flex; gap: 12px; align-items: flex-start; padding: 14px 0; border-bottom: 1px solid var(--rule); }
+.item-main { flex: 1; min-width: 0; }
+.item-title { font-family: var(--serif); font-weight: 700; font-size: 1.0625rem; line-height: 1.4; word-break: break-all; }
+.item-title.is-done { color: var(--muted); text-decoration: line-through; text-decoration-thickness: 1.5px; }
+.item-dates { display: grid; grid-template-columns: auto 1fr; gap: 0 10px; margin-top: 4px; font-size: 0.8125rem; }
+.item-dates dt { color: var(--muted); }
+.item-dates dd { font-variant-numeric: tabular-nums; font-weight: 600; }
+.item-dates dd.is-done { color: var(--accent); }
+
+/* 산 표 */
+.mt { width: 100%; }
+.mt-row { display: grid; grid-template-columns: 1fr 82px 52px 34px; align-items: center; gap: 6px; padding: 11px 0; border-bottom: 1px solid var(--rule); }
+.mt-head { font-size: 0.75rem; font-weight: 700; color: var(--muted); padding: 12px 0 8px; border-bottom: 1px solid var(--ink); }
+.mt-name { font-family: var(--serif); font-weight: 700; font-size: 1rem; line-height: 1.35; min-width: 0; }
+.mt-note { display: block; font-family: var(--sans); font-weight: 500; font-size: 0.75rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mt-date { font-size: 0.8125rem; font-variant-numeric: tabular-nums; text-align: center; }
+.mt-count { font-family: var(--serif); font-weight: 900; font-size: 0.9375rem; text-align: center; }
+.mt-count.is-repeat { color: var(--accent); }
+.mt-bucket { grid-template-columns: 24px 1fr 62px 62px 34px; }
+.mt-record { grid-template-columns: 1fr 82px 34px; }
+.mt-name.is-done { color: var(--muted); text-decoration: line-through; text-decoration-thickness: 1.5px; }
+.mt-date.is-done-date { color: var(--accent); font-weight: 700; }
+.mt-date.is-empty { color: var(--muted); }
+.mt-bucket .check { width: 24px; height: 24px; margin-top: 0; border-width: 1.8px; }
+.mt-title { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.icon-btn { width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; border-radius: 4px; color: var(--muted); font-size: 1rem; }
+.icon-btn:active { background: var(--wash); }
+.c { text-align: center; }
+
+/* ---------- 하단 탭 ---------- */
+.tabbar {
+    position: fixed; bottom: 0; left: 50%; transform: translateX(-50%);
+    width: 100%; max-width: 480px; z-index: 40;
+    display: flex; background: #fff; border-top: 2px solid var(--ink);
+    padding-bottom: var(--safe-b);
+}
+.tab {
+    flex: 1; height: var(--tabbar-h);
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    font-size: 0.9375rem; font-weight: 800; color: #3E4660;
+}
+.tab i { font-size: 1.25rem; }
+.tab.is-active { background: var(--ink); color: #fff; }
+.tab:not(.is-active):active { background: var(--wash); }
+
+.fab {
+    display: flex; align-items: center; justify-content: center;
+    position: fixed; z-index: 30;
+    bottom: calc(var(--tabbar-h) + var(--safe-b) + 18px);
+    right: max(20px, calc(50vw - 240px + 20px));
+    width: 52px; height: 52px; border-radius: 50%;
+    background: var(--accent); color: #fff; font-size: 1.5rem;
+    box-shadow: 0 6px 18px rgba(176, 22, 78, .35);
+}
+
+/* ---------- 토스트 & 모달 ---------- */
+.toast {
+    position: fixed; left: 50%; transform: translate(-50%, 12px);
+    bottom: calc(var(--tabbar-h) + var(--safe-b) + 92px);
+    background: var(--ink); color: #fff; font-size: 0.875rem; font-weight: 600;
+    padding: 11px 16px; border-radius: 4px; z-index: 60; max-width: calc(100% - 40px);
+    opacity: 0; pointer-events: none; transition: opacity .25s, transform .25s;
+}
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+.modal-bg { position: fixed; inset: 0; background: rgba(27, 35, 64, .55); z-index: 70; display: flex; align-items: center; justify-content: center; padding: 22px; }
+.modal { background: #fff; width: 100%; max-width: 360px; padding: 26px 22px 22px; border-radius: 6px; border-top: 4px solid var(--ink); }
+.modal h3 { font-family: var(--serif); font-weight: 700; font-size: 1.125rem; }
+.modal p { font-size: 0.9375rem; color: var(--muted); margin-top: 10px; line-height: 1.65; }
+.modal .btn-row { margin-top: 24px; }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
+@media (max-width: 360px) {
+    .mast-title { font-size: 1.75rem; }
+    .cover-dday { font-size: 3rem; }
+    .mt-row { grid-template-columns: 1fr 76px 46px 32px; }
+    .mt-bucket { grid-template-columns: 22px 1fr 58px 58px 32px; }
+    .mt-record { grid-template-columns: 1fr 76px 32px; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+    <!-- ============ 생일: 홈 ============ -->
+    <section id="screenHome" class="screen">
+        <header class="mast">
+            <p class="mast-date" id="todayLine"></p>
+            <h1 class="mast-title">생일</h1>
+            <p class="mast-sub">가까운 날부터 챙길 사람들</p>
+        </header>
+
+        <div id="coverStory"></div>
+        <div id="nextList"></div>
+
+        <h2 class="section-title">그룹 <small id="count-전체">0명</small></h2>
+        <div id="groupList"></div>
+    </section>
+
+    <!-- ============ 생일: 그룹 상세 ============ -->
+    <section id="screenCategoryDetail" class="screen hidden">
+        <button class="back" onclick="goHome()"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg> 생일 홈</button>
+        <header class="mast" style="margin-top:6px">
+            <div class="mast-row">
+                <h1 class="mast-title" id="categoryTitle">가족</h1>
+                <span class="row-count" id="categoryCount"></span>
+            </div>
+            <p class="mast-sub">다가오는 순서로 정렬했습니다</p>
+        </header>
+        <div id="categorySpecificList"></div>
+    </section>
+
+    <!-- ============ 생일: 등록 / 수정 ============ -->
+    <section id="screenAddEdit" class="screen hidden">
+        <button class="back" onclick="closeAddEdit()"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg> 닫기</button>
+        <header class="mast" style="margin-top:6px">
+            <h1 class="mast-title" id="addEditTitle">새 생일</h1>
+        </header>
+
+        <form id="birthdayForm" onsubmit="return false;">
+            <input type="hidden" id="editBdayId">
+            <div class="field">
+                <label class="field-label" for="bdayName">이름 또는 별칭</label>
+                <input class="input" type="text" id="bdayName" placeholder="예: 엄마, 김민철, 대리님">
+            </div>
+            <div class="field">
+                <label class="field-label" for="bdayCategory">그룹</label>
+                <div class="select-wrap">
+                    <select class="input" id="bdayCategory">
+                        <option value="가족">가족</option>
+                        <option value="초등">초등 친구</option>
+                        <option value="대학">대학 동기</option>
+                        <option value="회사">회사 동료</option>
+                        <option value="동호회">동호회</option>
+                        <option value="취미">취미 모임</option>
+                        <option value="기타">기타 지인</option>
+                    </select>
+                </div>
+            </div>
+            <div class="field">
+                <label class="field-label" for="bdayDate">생년월일</label>
+                <input class="input" type="date" id="bdayDate">
+            </div>
+            <div class="field">
+                <span class="field-label">달력</span>
+                <div class="segment">
+                    <button type="button" id="btnSolar" onclick="setLunar(false)" class="is-on">양력</button>
+                    <button type="button" id="btnLunar" onclick="setLunar(true)">음력</button>
+                </div>
+                <input type="hidden" id="bdayIsLunar" value="false">
+            </div>
+            <div class="field">
+                <label class="field-label" for="bdayNote">메모 <span class="opt">(선택)</span></label>
+                <textarea class="input" id="bdayNote" rows="3" placeholder="예: 꽃다발과 편지, 케이크 쿠폰"></textarea>
+            </div>
+            <div class="btn-row">
+                <button type="button" class="btn btn-ghost" onclick="closeAddEdit()">취소</button>
+                <button type="button" class="btn btn-primary" onclick="submitBirthday()">저장</button>
+            </div>
+        </form>
+    </section>
+
+    <!-- ============ 관리 ============ -->
+    <section id="screenManage" class="screen hidden">
+        <header class="mast">
+            <p class="mast-date">하고 싶은 일, 다녀온 산, 남기고 싶은 일</p>
+            <h1 class="mast-title">관리</h1>
+        </header>
+
+        <div class="picker select-wrap">
+            <label class="hidden" for="manageType">관리 항목</label>
+            <select class="input" id="manageType" onchange="onManageTypeChange()">
+                <option value="bucket">버킷리스트</option>
+                <option value="mountain">산</option>
+                <option value="record">기록</option>
+            </select>
+        </div>
+
+        <div id="manageSummary" class="stat"></div>
+
+        <div id="manageForm" class="composer">
+            <p class="composer-head" id="manageFormTitle">새 항목</p>
+            <input type="hidden" id="manageEditId">
+            <div class="field">
+                <label class="field-label" id="manageTitleLabel" for="manageTitle">하고 싶은 일</label>
+                <input class="input" type="text" id="manageTitle">
+            </div>
+            <div class="field">
+                <div id="manageDateRow" class="grid-2">
+                    <div class="field">
+                        <label class="field-label" id="manageDateLabel" for="manageDate">목표일</label>
+                        <input class="input" type="date" id="manageDate">
+                    </div>
+                    <div class="field" id="manageDoneWrap">
+                        <label class="field-label" for="manageDoneDate">달성일 <span class="opt">(선택)</span></label>
+                        <input class="input" type="date" id="manageDoneDate">
+                    </div>
+                </div>
+            </div>
+            <div class="field" id="manageNoteWrap">
+                <label class="field-label" for="manageNote">메모 <span class="opt">(선택)</span></label>
+                <textarea class="input" id="manageNote" rows="2"></textarea>
+            </div>
+            <div class="btn-row">
+                <button type="button" id="manageCancelBtn" class="btn btn-ghost hidden" onclick="resetManageForm()">취소</button>
+                <button type="button" id="manageDeleteBtn" class="btn btn-danger hidden" onclick="deleteEditingItem()">삭제</button>
+                <button type="button" id="manageSubmitBtn" class="btn btn-primary" onclick="saveManageItem()">추가</button>
+            </div>
+        </div>
+
+        <h2 class="section-title" id="manageListTitle">목록</h2>
+        <div id="manageList"></div>
+    </section>
+
+    <button id="fabAdd" class="fab" onclick="openAddEdit()" aria-label="새 생일 추가"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+
+    <nav class="tabbar" aria-label="화면 전환">
+        <button id="tabBirthday" class="tab is-active" onclick="switchTab('birthday')"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21V12h16v9"/><path d="M2 21h20"/><path d="M4 16c2 1.5 4 1.5 6 0s4-1.5 6 0 3 1.5 4 0"/><path d="M12 12V8"/><path d="M12 5.5c-.8-1-.8-2 0-3 .8 1 .8 2 0 3z"/></svg>생일</button>
+        <button id="tabManage" class="tab" onclick="switchTab('manage')"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 6h11M10 12h11M10 18h11"/><path d="M3 6l1.5 1.5L7 5"/><path d="M3 12l1.5 1.5L7 11"/><path d="M3 18l1.5 1.5L7 17"/></svg>관리</button>
+    </nav>
+
+    <div id="toastMessage" class="toast" role="status"><span id="toastText"></span></div>
+
+    <div id="customModal" class="modal-bg hidden">
+        <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+            <h3 id="modalTitle">알림</h3>
+            <p id="modalBody"></p>
+            <div class="btn-row">
+                <button id="modalCancelBtn" class="btn btn-ghost hidden">취소</button>
+                <button id="modalConfirmBtn" class="btn btn-primary">확인</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // ===================== 데이터 & 저장소 =====================
+    const defaultBirthdays = [
+        { id: 1, name: "우리 엄마", category: "가족", date: "1972-10-25", isLunar: false, note: "빨간 꽃다발과 편지 준비하기" },
+        { id: 2, name: "김민우", category: "동호회", date: "1994-06-12", isLunar: false, note: "풋살 모임 총무, 기프티콘" },
+        { id: 3, name: "이수진", category: "회사", date: "1990-11-05", isLunar: false, note: "커피 메이트, 커피 쿠폰" },
+        { id: 4, name: "박지성", category: "초등", date: "1997-03-24", isLunar: false, note: "초등 단짝, 카톡 보내기" },
+        { id: 5, name: "정교수님", category: "대학", date: "1965-01-15", isLunar: true, note: "지도교수님, 음력 생신" }
+    ];
+
+    function safeGetStorage(key) {
+        try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; }
+    }
+    function safeSetStorage(key, value) {
+        try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { console.warn('저장소 사용 불가', e); }
+    }
+
+    let birthdays = safeGetStorage('myMobileWebBirthdays');
+    if (!birthdays || birthdays.length === 0) {
+        birthdays = defaultBirthdays;
+        safeSetStorage('myMobileWebBirthdays', birthdays);
+    }
+    let currentCategory = "";
+
+    const categoryMeta = {
+        "가족":   { label: "가족",      color: "#B0164E" },
+        "초등":   { label: "초등 친구", color: "#2F7D4F" },
+        "대학":   { label: "대학 동기", color: "#6B3FA0" },
+        "회사":   { label: "회사 동료", color: "#1F5FAD" },
+        "동호회": { label: "동호회",    color: "#A86A00" },
+        "취미":   { label: "취미 모임", color: "#3B4CB8" },
+        "기타":   { label: "기타 지인", color: "#586074" }
+    };
+    const categoryOrder = ["가족", "초등", "대학", "회사", "동호회", "취미", "기타"];
+
+    function escapeHtml(str) {
+        return String(str ?? "").replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    // ===================== 음력 / D-day 계산 (기존 로직 유지) =====================
+    function getSolarOfLunar(lunarMonth, lunarDay, year) {
+        if (typeof KoreanLunarCalendar === 'undefined') return null;
+        const calendar = new KoreanLunarCalendar();
+        let tempDay = lunarDay, success = false;
+        // 해당 연도에 없는 음력 날짜면 가장 가까운 전날로 보정
+        while (tempDay > 0) {
+            success = calendar.setLunarDate(year, lunarMonth, tempDay, false);
+            if (success) break;
+            tempDay--;
+        }
+        if (success) {
+            const res = calendar.getSolarCalendar();
+            return { date: new Date(res.year, res.month - 1, res.day), correctedDay: tempDay };
+        }
+        return null;
+    }
+
+    function getDDayAndAge(birthDateStr, isLunar) {
+        if (!birthDateStr) return { ddayText: "-", diffDays: 9999, ageText: "" };
+        const today = new Date(); today.setHours(0, 0, 0, 0);
+        const [birthYear, month, day] = birthDateStr.split('-').map(Number);
+        const currentYear = today.getFullYear();
+        let next, solarDateText = "";
+
+        if (isLunar) {
+            const c = getSolarOfLunar(month, day, currentYear);
+            next = c ? c.date : new Date(currentYear, month - 1, day);
+            next.setHours(0, 0, 0, 0);
+            if (next < today) {
+                const n = getSolarOfLunar(month, day, currentYear + 1);
+                next = n ? n.date : new Date(currentYear + 1, month - 1, day);
+                next.setHours(0, 0, 0, 0);
+            }
+            solarDateText = `올해는 양력 ${next.getMonth() + 1}월 ${next.getDate()}일`;
+        } else {
+            next = new Date(currentYear, month - 1, day); next.setHours(0, 0, 0, 0);
+            if (next < today) next.setFullYear(currentYear + 1);
+        }
+
+        const diffDays = Math.round((next - today) / 86400000);
+        const isToday = diffDays === 0;
+        const targetAge = next.getFullYear() - birthYear;
+        return {
+            ddayText: isToday ? "오늘" : `D-${diffDays}`,
+            diffDays, isToday, month, day, solarDateText,
+            ageText: birthYear ? `${targetAge}번째 생일` : ""
+        };
+    }
+
+    function dateLabel(b) {
+        return `${b.isLunar ? '음력 ' : ''}${b.calc.month}월 ${b.calc.day}일`;
+    }
+
+    // ===================== 모달 & 토스트 =====================
+    function openModal(title, message, { confirmText = "확인", danger = false, showCancel = false } = {}) {
+        document.getElementById('modalTitle').innerText = title;
+        document.getElementById('modalBody').innerText = message;
+        const cancelBtn = document.getElementById('modalCancelBtn');
+        const confirmBtn = document.getElementById('modalConfirmBtn');
+        cancelBtn.classList.toggle('hidden', !showCancel);
+        confirmBtn.className = `btn ${danger ? 'btn-danger' : 'btn-primary'}`;
+        confirmBtn.innerText = confirmText;
+        document.getElementById('customModal').classList.remove('hidden');
+        confirmBtn.focus();
+        return new Promise(resolve => {
+            confirmBtn.onclick = () => { closeCustomModal(); resolve(true); };
+            cancelBtn.onclick = () => { closeCustomModal(); resolve(false); };
+        });
+    }
+    function showCustomAlert(title, message) { return openModal(title, message); }
+    function showCustomConfirm(title, message) { return openModal(title, message, { confirmText: "삭제", danger: true, showCancel: true }); }
+    function closeCustomModal() { document.getElementById('customModal').classList.add('hidden'); }
+
+    let toastTimer;
+    function showToast(message) {
+        const t = document.getElementById('toastMessage');
+        document.getElementById('toastText').innerText = message;
+        t.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => t.classList.remove('show'), 2400);
+    }
+
+    // ===================== 생일 화면 렌더링 =====================
+    function withCalc(list) {
+        return list.map(b => ({ ...b, calc: getDDayAndAge(b.date, b.isLunar) }))
+                   .sort((a, b) => a.calc.diffDays - b.calc.diffDays);
+    }
+
+    function renderApp() {
+        const t = new Date();
+        document.getElementById('todayLine').innerText =
+            t.toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' });
+
+        const sorted = withCalc(birthdays);
+        const cover = document.getElementById('coverStory');
+        const next = document.getElementById('nextList');
+
+        if (sorted.length === 0) {
+            cover.innerHTML = `<div class="empty">아직 등록한 생일이 없습니다.<br>
+                <button class="btn btn-primary" onclick="openAddEdit()">첫 생일 등록</button></div>`;
+            next.innerHTML = "";
+        } else {
+            const b = sorted[0];
+            const meta = categoryMeta[b.category] || categoryMeta["기타"];
+            cover.innerHTML = `
+                <article class="cover" onclick="openCategory('${b.category}')">
+                    <p class="cover-kicker">${b.calc.isToday ? '오늘이 생일입니다' : '가장 가까운 생일'}</p>
+                    <div class="cover-dday ${b.calc.isToday ? 'is-today' : ''}">${b.calc.ddayText}</div>
+                    <h2 class="cover-name">${escapeHtml(b.name)}${b.isLunar ? '<span class="tag tag-lunar">음력</span>' : ''}</h2>
+                    <p class="cover-meta">${dateLabel(b)}, ${b.calc.ageText} <span style="color:${meta.color};font-weight:700">${meta.label}</span></p>
+                    ${b.calc.solarDateText ? `<p class="entry-solar">${b.calc.solarDateText}</p>` : ''}
+                    ${b.note ? `<p class="cover-note">${escapeHtml(b.note)}</p>` : ''}
+                </article>`;
+
+            const rest = sorted.slice(1, 3);
+            next.innerHTML = rest.length ? `<h2 class="section-title">이어서</h2>` + rest.map(b => `
+                <button class="row" onclick="openCategory('${b.category}')">
+                    <div class="row-main">
+                        <div class="row-name">${escapeHtml(b.name)}${b.isLunar ? '<span class="tag tag-lunar">음력</span>' : ''}</div>
+                        <div class="row-meta">${dateLabel(b)}, ${b.calc.ageText}</div>
+                    </div>
+                    <span class="row-dday ${b.calc.isToday ? 'is-today' : ''}">${b.calc.ddayText}</span>
+                </button>`).join('') : '';
+        }
+
+        // 그룹 목록
+        const counts = {};
+        birthdays.forEach(b => counts[b.category] = (counts[b.category] || 0) + 1);
+        document.getElementById('count-전체').innerText = `${birthdays.length}명`;
+        document.getElementById('groupList').innerHTML = `
+            <button class="row" onclick="openCategory('전체')">
+                <span class="dot" style="background:var(--ink)"></span>
+                <div class="row-main"><div class="row-name">전체 목록</div></div>
+                <span class="row-count">${birthdays.length}명</span><span class="row-chev"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></span>
+            </button>` + categoryOrder.map(cat => `
+            <button class="row" onclick="openCategory('${cat}')">
+                <span class="dot" style="background:${categoryMeta[cat].color}"></span>
+                <div class="row-main"><div class="row-name">${categoryMeta[cat].label}</div></div>
+                <span class="row-count">${counts[cat] || 0}명</span><span class="row-chev"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></span>
+            </button>`).join('');
+
+        if (currentCategory) renderCategoryDetail(currentCategory);
+    }
+
+    function renderCategoryDetail(categoryName) {
+        const all = categoryName === '전체';
+        const filtered = withCalc(all ? birthdays : birthdays.filter(b => b.category === categoryName));
+        document.getElementById('categoryCount').innerText = `${filtered.length}명`;
+        const container = document.getElementById('categorySpecificList');
+
+        if (filtered.length === 0) {
+            container.innerHTML = `<div class="empty">이 그룹에 등록한 생일이 없습니다.<br>
+                <button class="btn btn-primary" onclick="openAddEditWithCategory('${all ? '가족' : categoryName}')">이 그룹에 등록</button></div>`;
+            return;
+        }
+        container.innerHTML = filtered.map(b => {
+            const meta = categoryMeta[b.category] || categoryMeta["기타"];
+            return `
+                <article class="entry">
+                    <div class="entry-top">
+                        <h3 class="entry-name">${escapeHtml(b.name)}${b.isLunar ? '<span class="tag tag-lunar">음력</span>' : ''}</h3>
+                        <span class="row-dday ${b.calc.isToday ? 'is-today' : ''}">${b.calc.ddayText}</span>
+                    </div>
+                    <p class="entry-meta">${dateLabel(b)}, ${b.calc.ageText}${all ? ` <span style="color:${meta.color};font-weight:700">${meta.label}</span>` : ''}</p>
+                    ${b.calc.solarDateText ? `<p class="entry-solar">${b.calc.solarDateText}</p>` : ''}
+                    ${b.note ? `<p class="entry-note">${escapeHtml(b.note)}</p>` : ''}
+                    <div class="entry-actions">
+                        <button class="btn-text" onclick="editBirthday(${b.id})">수정</button>
+                        <button class="btn-text danger" onclick="deleteBirthday(${b.id})">삭제</button>
+                    </div>
+                </article>`;
+        }).join('');
+    }
+
+    // ===================== 생일 화면 이동 =====================
+    function show(id) {
+        ['screenHome', 'screenCategoryDetail', 'screenAddEdit', 'screenManage']
+            .forEach(s => document.getElementById(s).classList.toggle('hidden', s !== id));
+        document.getElementById('fabAdd').classList.toggle('hidden', !(id === 'screenHome' || id === 'screenCategoryDetail'));
+        window.scrollTo({ top: 0 });
+    }
+
+    function goHome() { currentCategory = ""; show('screenHome'); }
+
+    function openCategory(categoryName) {
+        currentCategory = categoryName;
+        document.getElementById('categoryTitle').innerText =
+            categoryName === '전체' ? '전체 목록' : categoryMeta[categoryName].label;
+        renderCategoryDetail(categoryName);
+        show('screenCategoryDetail');
+    }
+
+    function openAddEdit() {
+        document.getElementById('birthdayForm').reset();
+        document.getElementById('editBdayId').value = "";
+        document.getElementById('addEditTitle').innerText = "새 생일";
+        if (currentCategory && currentCategory !== '전체') document.getElementById('bdayCategory').value = currentCategory;
+        setLunar(false);
+        show('screenAddEdit');
+    }
+
+    function openAddEditWithCategory(cat) {
+        openAddEdit();
+        document.getElementById('bdayCategory').value = cat;
+    }
+
+    function closeAddEdit() { show(currentCategory ? 'screenCategoryDetail' : 'screenHome'); }
+
+    function setLunar(isLunar) {
+        document.getElementById('btnSolar').classList.toggle('is-on', !isLunar);
+        document.getElementById('btnLunar').classList.toggle('is-on', isLunar);
+        document.getElementById('bdayIsLunar').value = isLunar ? "true" : "false";
+    }
+
+    function submitBirthday() {
+        const editId = document.getElementById('editBdayId').value;
+        const name = document.getElementById('bdayName').value.trim();
+        const category = document.getElementById('bdayCategory').value;
+        const date = document.getElementById('bdayDate').value;
+        const isLunar = document.getElementById('bdayIsLunar').value === "true";
+        const note = document.getElementById('bdayNote').value.trim();
+
+        if (!name || !date) {
+            showCustomAlert("입력이 빠졌습니다", "이름과 생년월일을 입력해 주세요.");
+            return;
+        }
+        if (editId) {
+            const idx = birthdays.findIndex(b => b.id == editId);
+            if (idx > -1) birthdays[idx] = { id: Number(editId), name, category, date, isLunar, note };
+            showToast("생일 정보를 수정했습니다");
+        } else {
+            birthdays.push({ id: Date.now(), name, category, date, isLunar, note });
+            showToast("생일을 등록했습니다");
+        }
+        safeSetStorage('myMobileWebBirthdays', birthdays);
+        renderApp();
+        closeAddEdit();
+    }
+
+    window.editBirthday = function (id) {
+        const t = birthdays.find(b => b.id === id);
+        if (!t) return;
+        document.getElementById('editBdayId').value = t.id;
+        document.getElementById('bdayName').value = t.name;
+        document.getElementById('bdayCategory').value = t.category;
+        document.getElementById('bdayDate').value = t.date;
+        setLunar(t.isLunar);
+        document.getElementById('bdayNote').value = t.note || "";
+        document.getElementById('addEditTitle').innerText = "생일 수정";
+        show('screenAddEdit');
+    };
+
+    window.deleteBirthday = async function (id) {
+        const t = birthdays.find(b => b.id === id);
+        if (!t) return;
+        if (await showCustomConfirm("생일 삭제", `${t.name}님의 생일을 삭제할까요? 되돌릴 수 없습니다.`)) {
+            birthdays = birthdays.filter(b => b.id !== id);
+            safeSetStorage('myMobileWebBirthdays', birthdays);
+            showToast("생일을 삭제했습니다");
+            renderApp();
+        }
+    };
+
+    // ===================== 탭 전환 =====================
+    function switchTab(tab) {
+        const manage = tab === 'manage';
+        document.getElementById('tabBirthday').classList.toggle('is-active', !manage);
+        document.getElementById('tabManage').classList.toggle('is-active', manage);
+        document.getElementById('tabBirthday').setAttribute('aria-current', manage ? 'false' : 'page');
+        document.getElementById('tabManage').setAttribute('aria-current', manage ? 'page' : 'false');
+        if (manage) { currentCategory = ""; renderManage(); show('screenManage'); }
+        else goHome();
+    }
+
+    // ===================== 관리 (버킷리스트 / 산 / 기록) =====================
+    const manageMeta = {
+        bucket:   { label: "버킷리스트", titleLabel: "하고 싶은 일", titlePh: "예: 오로라 보러 가기",  dateLabel: "목표일", dateRequired: false, hasDone: true,  hasNote: false, notePh: "" },
+        mountain: { label: "산",        titleLabel: "산 이름",     titlePh: "예: 한라산",             dateLabel: "등반일", dateRequired: true,  hasDone: false, hasNote: true,  notePh: "예: 성판악 코스, 왕복 9시간" },
+        record:   { label: "기록",      titleLabel: "제목",        titlePh: "예: 첫 하프마라톤 완주", dateLabel: "날짜",   dateRequired: true,  hasDone: false, hasNote: true,  notePh: "기억하고 싶은 내용" }
+    };
+
+    let manageItems = safeGetStorage('myMobileWebManage') || [];
+    function saveManage() { safeSetStorage('myMobileWebManage', manageItems); }
+
+    function formatDate(d) {
+        if (!d) return "-";
+        const [y, m, day] = d.split('-');
+        return `${y}.${m}.${day}`;
+    }
+    // 좁은 칸용 날짜: 27.01.10
+    function shortDate(d) {
+        if (!d) return "-";
+        const [y, m, day] = d.split('-');
+        return `${y.slice(2)}.${m}.${day}`;
+    }
+    function todayStr() {
+        const t = new Date();
+        return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+    }
+    const isDone = i => !!i.doneDate;
+
+    // 같은 산 판별: 공백 무시, 대소문자 무시
+    const mountainKey = name => String(name || "").replace(/\s+/g, '').toLowerCase();
+
+    // 산별 등반일 순서로 1번, 2번, 3번
+    function calcMountainCounts(list) {
+        const ordered = [...list].sort((a, b) => (a.date || "").localeCompare(b.date || "") || (a.id - b.id));
+        const counter = {}, nth = {}, total = {};
+        ordered.forEach(i => { const k = mountainKey(i.title); counter[k] = (counter[k] || 0) + 1; nth[i.id] = counter[k]; });
+        list.forEach(i => { total[i.id] = counter[mountainKey(i.title)]; });
+        return { nth, total, uniqueCount: Object.keys(counter).length };
+    }
+
+    function applyManageFormLayout(type) {
+        const m = manageMeta[type];
+        document.getElementById('manageTitleLabel').innerText = m.titleLabel;
+        document.getElementById('manageTitle').placeholder = m.titlePh;
+        document.getElementById('manageDateLabel').innerHTML = m.dateLabel + (m.dateRequired ? '' : ' <span class="opt">(선택)</span>');
+        document.getElementById('manageNote').placeholder = m.notePh;
+        document.getElementById('manageDoneWrap').classList.toggle('hidden', !m.hasDone);
+        document.getElementById('manageDateRow').className = m.hasDone ? 'grid-2' : '';
+        document.getElementById('manageNoteWrap').classList.toggle('hidden', !m.hasNote);
+    }
+
+    function resetManageForm() {
+        document.getElementById('manageEditId').value = "";
+        ['manageTitle', 'manageDate', 'manageDoneDate', 'manageNote'].forEach(id => document.getElementById(id).value = "");
+        document.getElementById('manageFormTitle').innerText = "새 항목";
+        document.getElementById('manageSubmitBtn').innerText = "추가";
+        document.getElementById('manageCancelBtn').classList.add('hidden');
+        document.getElementById('manageDeleteBtn').classList.add('hidden');
+    }
+
+    function onManageTypeChange() { resetManageForm(); renderManage(); }
+
+    function renderManage() {
+        const type = document.getElementById('manageType').value;
+        const m = manageMeta[type];
+        applyManageFormLayout(type);
+        const list = manageItems.filter(i => i.type === type);
+        const summary = document.getElementById('manageSummary');
+        const container = document.getElementById('manageList');
+        document.getElementById('manageListTitle').innerHTML = `${m.label} 목록`;
+
+        if (type === 'bucket') {
+            const done = list.filter(isDone).length;
+            const pct = list.length ? Math.round(done / list.length * 100) : 0;
+            summary.innerHTML = `<div class="stat-big">${done}<span>/ ${list.length} 달성</span></div>
+                <div class="bar"><i style="width:${pct}%"></i></div>`;
+        } else if (type === 'mountain') {
+            const { uniqueCount } = calcMountainCounts(list);
+            summary.innerHTML = `<div class="stat-big">${uniqueCount}<span>곳</span></div>
+                <p class="stat-sub">다녀온 산, 등반은 모두 ${list.length}회</p>`;
+        } else {
+            summary.innerHTML = `<div class="stat-big">${list.length}<span>개</span></div><p class="stat-sub">남긴 기록</p>`;
+        }
+
+        if (list.length === 0) {
+            container.innerHTML = `<div class="empty">아직 ${m.label} 항목이 없습니다.<br>위 입력칸에서 추가해 보세요.</div>`;
+            return;
+        }
+
+        const PEN = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>`;
+        const CHECK = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
+        const editBtn = id => `<button class="icon-btn" onclick="editManageItem(${id})" aria-label="수정 또는 삭제">${PEN}</button>`;
+        const nameCell = (i, extra = '') => `<div class="mt-name ${extra}" title="${escapeHtml(i.title)}"><span class="mt-title">${escapeHtml(i.title)}</span>${i.note ? `<span class="mt-note">${escapeHtml(i.note)}</span>` : ''}</div>`;
+
+        // ----- 버킷리스트: [체크] 하고 싶은 일 | 목표일 | 달성일 | 수정 -----
+        if (type === 'bucket') {
+            list.sort((a, b) => (isDone(a) - isDone(b)) || (a.date || "9999").localeCompare(b.date || "9999") || (b.id - a.id));
+            container.innerHTML = `
+                <div class="mt">
+                    <div class="mt-row mt-bucket mt-head"><span></span><span>하고 싶은 일</span><span class="c">목표일</span><span class="c">달성일</span><span></span></div>
+                    ${list.map(i => {
+                        const done = isDone(i);
+                        return `
+                        <div class="mt-row mt-bucket">
+                            <button class="check ${done ? 'is-on' : ''}" onclick="toggleManageDone(${i.id})" aria-label="달성 표시">${CHECK}</button>
+                            ${nameCell(i, done ? 'is-done' : '')}
+                            <span class="mt-date">${shortDate(i.date)}</span>
+                            <span class="mt-date ${done ? 'is-done-date' : 'is-empty'}">${done ? shortDate(i.doneDate) : '-'}</span>
+                            ${editBtn(i.id)}
+                        </div>`;
+                    }).join('')}
+                </div>`;
+            return;
+        }
+
+        // ----- 산: 산 이름 | 등반일 | 등반횟수 | 수정 -----
+        if (type === 'mountain') {
+            const { nth, total } = calcMountainCounts(list);
+            list.sort((a, b) => (b.date || "").localeCompare(a.date || "") || (b.id - a.id));
+            container.innerHTML = `
+                <div class="mt">
+                    <div class="mt-row mt-head"><span>산 이름</span><span class="c">등반일</span><span class="c">등반횟수</span><span></span></div>
+                    ${list.map(i => `
+                        <div class="mt-row">
+                            ${nameCell(i)}
+                            <span class="mt-date">${formatDate(i.date)}</span>
+                            <span class="mt-count ${total[i.id] > 1 ? 'is-repeat' : ''}">${nth[i.id]}번</span>
+                            ${editBtn(i.id)}
+                        </div>`).join('')}
+                </div>`;
+            return;
+        }
+
+        // ----- 기록: 제목 (메모 한 줄) | 날짜 | 수정 -----
+        list.sort((a, b) => (b.date || "").localeCompare(a.date || "") || (b.id - a.id));
+        container.innerHTML = `
+            <div class="mt">
+                <div class="mt-row mt-record mt-head"><span>제목</span><span class="c">날짜</span><span></span></div>
+                ${list.map(i => `
+                    <div class="mt-row mt-record">
+                        ${nameCell(i)}
+                        <span class="mt-date">${formatDate(i.date)}</span>
+                        ${editBtn(i.id)}
+                    </div>`).join('')}
+            </div>`;
+    }
+
+    function saveManageItem() {
+        const type = document.getElementById('manageType').value;
+        const m = manageMeta[type];
+        const editId = document.getElementById('manageEditId').value;
+        const title = document.getElementById('manageTitle').value.trim();
+        const date = document.getElementById('manageDate').value;
+        const doneDate = m.hasDone ? document.getElementById('manageDoneDate').value : "";
+        const note = m.hasNote ? document.getElementById('manageNote').value.trim() : "";
+
+        if (!title) { showCustomAlert("입력이 빠졌습니다", `${m.titleLabel}을(를) 입력해 주세요.`); return; }
+        if (m.dateRequired && !date) { showCustomAlert("입력이 빠졌습니다", `${m.dateLabel}을(를) 선택해 주세요.`); return; }
+
+        let msg;
+        if (editId) {
+            const item = manageItems.find(i => i.id === Number(editId));
+            if (item) Object.assign(item, { title, date, doneDate, note });
+            msg = "수정했습니다";
+        } else {
+            manageItems.push({ id: Date.now(), type, title, date, doneDate, note });
+            msg = `${m.label}에 추가했습니다`;
+        }
+        if (type === 'mountain') {
+            const same = manageItems.filter(i => i.type === 'mountain' && mountainKey(i.title) === mountainKey(title)).length;
+            if (same > 1) msg += `. ${title} 모두 ${same}회`;
+        }
+        saveManage(); resetManageForm(); renderManage(); showToast(msg);
+    }
+
+    window.editManageItem = function (id) {
+        const item = manageItems.find(i => i.id === id);
+        if (!item) return;
+        document.getElementById('manageEditId').value = item.id;
+        document.getElementById('manageTitle').value = item.title || "";
+        document.getElementById('manageDate').value = item.date || "";
+        document.getElementById('manageDoneDate').value = item.doneDate || "";
+        document.getElementById('manageNote').value = item.note || "";
+        document.getElementById('manageFormTitle').innerText = "항목 수정";
+        document.getElementById('manageSubmitBtn').innerText = "수정 저장";
+        document.getElementById('manageCancelBtn').classList.remove('hidden');
+        document.getElementById('manageDeleteBtn').classList.remove('hidden');
+        document.getElementById('manageForm').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+
+    window.toggleManageDone = function (id) {
+        const item = manageItems.find(i => i.id === id);
+        if (!item) return;
+        item.doneDate = isDone(item) ? "" : todayStr();
+        saveManage(); renderManage();
+        if (item.doneDate) showToast("달성했습니다. 달성일을 오늘로 기록했습니다");
+    };
+
+    window.deleteManageItem = async function (id) {
+        const item = manageItems.find(i => i.id === id);
+        if (!item) return;
+        if (await showCustomConfirm("항목 삭제", `'${item.title}'을(를) 삭제할까요? 되돌릴 수 없습니다.`)) {
+            manageItems = manageItems.filter(i => i.id !== id);
+            if (document.getElementById('manageEditId').value == id) resetManageForm();
+            saveManage(); renderManage(); showToast("삭제했습니다");
+        }
+    };
+
+    function deleteEditingItem() {
+        const id = Number(document.getElementById('manageEditId').value);
+        if (id) deleteManageItem(id);
+    }
+
+    renderApp();
+</script>
+</body>
+</html>
